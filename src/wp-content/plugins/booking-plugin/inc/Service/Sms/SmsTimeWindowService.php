@@ -36,6 +36,7 @@ class SmsTimeWindowService {
 		'admin_sms_reply',
 		'sms_disambiguation_prompt',
 		'sms_disambiguation_confirmation',
+		'doorman_lock_alert',
 	);
 
 	/**

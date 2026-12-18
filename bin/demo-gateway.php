@@ -44,6 +44,7 @@ update_option( 'snippen_sms_admin_booking_enabled', 'yes' );
 update_option( 'snippen_sms_user_activation_enabled', 'yes' );
 update_option( 'snippen_sms_payment_reminder_enabled', 'yes' );
 update_option( 'snippen_sms_payment_receipt_uploaded_enabled', 'yes' );
+update_option( 'snippen_sms_time_window_enabled', 'no' );
 
 // 1b. Configure Doorman API settings
 $doorman_token = getenv( 'SNIPPEN_DOORMAN_API_TOKEN' ) ?: $api_token;
