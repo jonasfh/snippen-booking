@@ -46,6 +46,15 @@ update_option( 'snippen_sms_payment_reminder_enabled', 'yes' );
 update_option( 'snippen_sms_payment_receipt_uploaded_enabled', 'yes' );
 update_option( 'snippen_sms_time_window_enabled', 'no' );
 
+// Ensure at least one administrator has a phone number for admin SMS alerts in E2E/demo
+$demo_admins = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
+if ( ! empty( $demo_admins ) ) {
+	$admin_user = $demo_admins[0];
+	if ( empty( get_user_meta( $admin_user->ID, 'snippen_phone', true ) ) ) {
+		update_user_meta( $admin_user->ID, 'snippen_phone', '+4799887766' );
+	}
+}
+
 // 1b. Configure Doorman API settings
 $doorman_token = getenv( 'SNIPPEN_DOORMAN_API_TOKEN' ) ?: $api_token;
 update_option( 'snippen_enable_doorman_api', 'yes' );
