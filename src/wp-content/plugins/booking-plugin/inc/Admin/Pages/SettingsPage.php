@@ -142,6 +142,12 @@ class SettingsPage {
 			update_option( \SnippenBooking\Service\Door\DoormanHealthService::OPTION_TOLERANCE_MINUTES, $doorman_offline_tolerance );
 		}
 
+		update_option( \SnippenBooking\Service\Door\DoorLockGuardService::OPTION_LOCK_ALERT_ENABLED, isset( $_POST['snippen_doorman_lock_alert_enabled'] ) ? 'yes' : 'no' );
+		if ( isset( $_POST['snippen_doorman_lock_alert_cooldown_minutes'] ) ) {
+			$doorman_lock_cooldown = max( 0, intval( $_POST['snippen_doorman_lock_alert_cooldown_minutes'] ) );
+			update_option( \SnippenBooking\Service\Door\DoorLockGuardService::OPTION_LOCK_ALERT_COOLDOWN_MINUTES, $doorman_lock_cooldown );
+		}
+
 		// Run sync/clear door codes immediately when settings are saved
 		\SnippenBooking\Service\DoorCodeService::update_approaching_bookings_door_codes();
 
@@ -203,6 +209,7 @@ class SettingsPage {
 		update_option( 'snippen_email_booking_reminder_enabled', isset( $_POST['snippen_email_booking_reminder_enabled'] ) ? 'yes' : 'no' );
 		update_option( 'snippen_email_sms_gateway_alert_enabled', isset( $_POST['snippen_email_sms_gateway_alert_enabled'] ) ? 'yes' : 'no' );
 		update_option( 'snippen_email_doorman_alert_enabled', isset( $_POST['snippen_email_doorman_alert_enabled'] ) ? 'yes' : 'no' );
+		update_option( 'snippen_email_doorman_lock_alert_enabled', isset( $_POST['snippen_email_doorman_lock_alert_enabled'] ) ? 'yes' : 'no' );
 
 		update_option( 'snippen_sms_booking_confirmation_enabled', isset( $_POST['snippen_sms_booking_confirmation_enabled'] ) ? 'yes' : 'no' );
 		update_option( 'snippen_sms_admin_booking_enabled', isset( $_POST['snippen_sms_admin_booking_enabled'] ) ? 'yes' : 'no' );
@@ -217,6 +224,7 @@ class SettingsPage {
 		update_option( 'snippen_sms_inbound_sms_enabled', isset( $_POST['snippen_sms_inbound_sms_enabled'] ) ? 'yes' : 'no' );
 		update_option( 'snippen_sms_rental_feedback_enabled', isset( $_POST['snippen_sms_rental_feedback_enabled'] ) ? 'yes' : 'no' );
 		update_option( 'snippen_sms_booking_reminder_enabled', isset( $_POST['snippen_sms_booking_reminder_enabled'] ) ? 'yes' : 'no' );
+		update_option( 'snippen_sms_doorman_lock_alert_enabled', isset( $_POST['snippen_sms_doorman_lock_alert_enabled'] ) ? 'yes' : 'no' );
 
 		$reminder_days = isset( $_POST['snippen_payment_reminder_days'] ) ? sanitize_text_field( wp_unslash( $_POST['snippen_payment_reminder_days'] ) ) : '30, 21';
 		update_option( 'snippen_payment_reminder_days', $reminder_days );
@@ -325,22 +333,24 @@ class SettingsPage {
 	 * Render the form
 	 */
 	private function render_form() {
-		$enable_door_code          = get_option( 'snippen_enable_door_code', 'no' );
-		$door_code_hours_before    = get_option( 'snippen_door_code_hours_before', 24 );
-		$door_code_hours_after     = get_option( 'snippen_door_code_hours_after', 2 );
-		$enable_doorman_api        = get_option( 'snippen_enable_doorman_api', 'no' );
-		$doorman_api_token         = get_option( 'snippen_doorman_api_token', '' );
-		$doorman_api_keys          = DoormanApiKeyApi::get_keys();
-		$doorman_expose_hours      = get_option( 'snippen_doorman_expose_hours_before', 168 );
-		$doorman_buffer_minutes    = get_option( 'snippen_doorman_buffer_minutes_before', 30 );
-		$doorman_grace_minutes     = get_option( 'snippen_doorman_grace_minutes_after', 120 );
-		$doorman_statuses          = get_option( 'snippen_doorman_booking_statuses', 'confirmed' );
-		$doorman_offline_tolerance = \SnippenBooking\Service\Door\DoormanHealthService::get_tolerance_minutes();
-		$dispatch_method           = get_option( 'snippen_notification_dispatch_method', 'async' );
-		$terms_url                 = get_option( 'snippen_terms_url', '' );
-		$preserve_data             = get_option( 'snippen_preserve_data_on_uninstall', 'no' );
-		$horizon_weeks             = get_option( 'snippen_booking_horizon_weeks', 52 );
-		$disable_all_emails        = get_option( 'snippen_disable_all_emails', 'no' );
+		$enable_door_code           = get_option( 'snippen_enable_door_code', 'no' );
+		$door_code_hours_before     = get_option( 'snippen_door_code_hours_before', 24 );
+		$door_code_hours_after      = get_option( 'snippen_door_code_hours_after', 2 );
+		$enable_doorman_api         = get_option( 'snippen_enable_doorman_api', 'no' );
+		$doorman_api_token          = get_option( 'snippen_doorman_api_token', '' );
+		$doorman_api_keys           = DoormanApiKeyApi::get_keys();
+		$doorman_expose_hours       = get_option( 'snippen_doorman_expose_hours_before', 168 );
+		$doorman_buffer_minutes     = get_option( 'snippen_doorman_buffer_minutes_before', 30 );
+		$doorman_grace_minutes      = get_option( 'snippen_doorman_grace_minutes_after', 120 );
+		$doorman_statuses           = get_option( 'snippen_doorman_booking_statuses', 'confirmed' );
+		$doorman_offline_tolerance  = \SnippenBooking\Service\Door\DoormanHealthService::get_tolerance_minutes();
+		$doorman_lock_alert_enabled = get_option( \SnippenBooking\Service\Door\DoorLockGuardService::OPTION_LOCK_ALERT_ENABLED, 'yes' );
+		$doorman_lock_cooldown      = \SnippenBooking\Service\Door\DoorLockGuardService::get_cooldown_minutes();
+		$dispatch_method            = get_option( 'snippen_notification_dispatch_method', 'async' );
+		$terms_url                  = get_option( 'snippen_terms_url', '' );
+		$preserve_data              = get_option( 'snippen_preserve_data_on_uninstall', 'no' );
+		$horizon_weeks              = get_option( 'snippen_booking_horizon_weeks', 52 );
+		$disable_all_emails         = get_option( 'snippen_disable_all_emails', 'no' );
 
 		$payment_bank_account   = get_option( 'snippen_payment_bank_account', '' );
 		$payment_vipps_number   = get_option( 'snippen_payment_vipps_number', '' );
@@ -353,35 +363,37 @@ class SettingsPage {
 		$vipps_subscription_key = get_option( 'snippen_vipps_subscription_key', '' );
 		$vipps_msn              = get_option( 'snippen_vipps_msn', '' );
 
-		$email_booking           = get_option( 'snippen_email_booking_confirmation_enabled', 'yes' );
-		$email_admin             = get_option( 'snippen_email_admin_booking_enabled', 'yes' );
-		$email_activation        = get_option( 'snippen_email_user_activation_enabled', 'yes' );
-		$email_password          = get_option( 'snippen_email_password_reset_enabled', 'yes' );
-		$email_reminder          = get_option( 'snippen_email_payment_reminder_enabled', 'yes' );
-		$email_receipt_uploaded  = get_option( 'snippen_email_payment_receipt_uploaded_enabled', 'yes' );
-		$email_booking_confirmed = get_option( 'snippen_email_booking_confirmed_enabled', 'yes' );
-		$email_payment_received  = get_option( 'snippen_email_payment_received_enabled', 'yes' );
-		$email_booking_rejected  = get_option( 'snippen_email_booking_rejected_enabled', 'yes' );
-		$email_door_code_updated = get_option( 'snippen_email_door_code_updated_enabled', 'yes' );
-		$email_inbound_sms       = get_option( 'snippen_email_inbound_sms_enabled', 'yes' );
-		$email_rental_feedback   = get_option( 'snippen_email_rental_feedback_enabled', 'yes' );
-		$email_booking_reminder  = get_option( 'snippen_email_booking_reminder_enabled', 'yes' );
-		$email_sms_gateway_alert = get_option( 'snippen_email_sms_gateway_alert_enabled', 'yes' );
-		$email_doorman_alert     = get_option( 'snippen_email_doorman_alert_enabled', 'yes' );
+		$email_booking            = get_option( 'snippen_email_booking_confirmation_enabled', 'yes' );
+		$email_admin              = get_option( 'snippen_email_admin_booking_enabled', 'yes' );
+		$email_activation         = get_option( 'snippen_email_user_activation_enabled', 'yes' );
+		$email_password           = get_option( 'snippen_email_password_reset_enabled', 'yes' );
+		$email_reminder           = get_option( 'snippen_email_payment_reminder_enabled', 'yes' );
+		$email_receipt_uploaded   = get_option( 'snippen_email_payment_receipt_uploaded_enabled', 'yes' );
+		$email_booking_confirmed  = get_option( 'snippen_email_booking_confirmed_enabled', 'yes' );
+		$email_payment_received   = get_option( 'snippen_email_payment_received_enabled', 'yes' );
+		$email_booking_rejected   = get_option( 'snippen_email_booking_rejected_enabled', 'yes' );
+		$email_door_code_updated  = get_option( 'snippen_email_door_code_updated_enabled', 'yes' );
+		$email_inbound_sms        = get_option( 'snippen_email_inbound_sms_enabled', 'yes' );
+		$email_rental_feedback    = get_option( 'snippen_email_rental_feedback_enabled', 'yes' );
+		$email_booking_reminder   = get_option( 'snippen_email_booking_reminder_enabled', 'yes' );
+		$email_sms_gateway_alert  = get_option( 'snippen_email_sms_gateway_alert_enabled', 'yes' );
+		$email_doorman_alert      = get_option( 'snippen_email_doorman_alert_enabled', 'yes' );
+		$email_doorman_lock_alert = get_option( 'snippen_email_doorman_lock_alert_enabled', 'yes' );
 
-		$sms_booking           = get_option( 'snippen_sms_booking_confirmation_enabled', 'no' );
-		$sms_admin             = get_option( 'snippen_sms_admin_booking_enabled', 'no' );
-		$sms_activation        = get_option( 'snippen_sms_user_activation_enabled', 'no' );
-		$sms_password          = get_option( 'snippen_sms_password_reset_enabled', 'no' );
-		$sms_reminder          = get_option( 'snippen_sms_payment_reminder_enabled', 'no' );
-		$sms_receipt_uploaded  = get_option( 'snippen_sms_payment_receipt_uploaded_enabled', 'no' );
-		$sms_booking_confirmed = get_option( 'snippen_sms_booking_confirmed_enabled', 'no' );
-		$sms_payment_received  = get_option( 'snippen_sms_payment_received_enabled', 'no' );
-		$sms_booking_rejected  = get_option( 'snippen_sms_booking_rejected_enabled', 'no' );
-		$sms_door_code_updated = get_option( 'snippen_sms_door_code_updated_enabled', 'yes' );
-		$sms_inbound_sms       = get_option( 'snippen_sms_inbound_sms_enabled', 'no' );
-		$sms_rental_feedback   = get_option( 'snippen_sms_rental_feedback_enabled', 'yes' );
-		$sms_booking_reminder  = get_option( 'snippen_sms_booking_reminder_enabled', 'yes' );
+		$sms_booking            = get_option( 'snippen_sms_booking_confirmation_enabled', 'no' );
+		$sms_admin              = get_option( 'snippen_sms_admin_booking_enabled', 'no' );
+		$sms_activation         = get_option( 'snippen_sms_user_activation_enabled', 'no' );
+		$sms_password           = get_option( 'snippen_sms_password_reset_enabled', 'no' );
+		$sms_reminder           = get_option( 'snippen_sms_payment_reminder_enabled', 'no' );
+		$sms_receipt_uploaded   = get_option( 'snippen_sms_payment_receipt_uploaded_enabled', 'no' );
+		$sms_booking_confirmed  = get_option( 'snippen_sms_booking_confirmed_enabled', 'no' );
+		$sms_payment_received   = get_option( 'snippen_sms_payment_received_enabled', 'no' );
+		$sms_booking_rejected   = get_option( 'snippen_sms_booking_rejected_enabled', 'no' );
+		$sms_door_code_updated  = get_option( 'snippen_sms_door_code_updated_enabled', 'yes' );
+		$sms_inbound_sms        = get_option( 'snippen_sms_inbound_sms_enabled', 'no' );
+		$sms_rental_feedback    = get_option( 'snippen_sms_rental_feedback_enabled', 'yes' );
+		$sms_booking_reminder   = get_option( 'snippen_sms_booking_reminder_enabled', 'yes' );
+		$sms_doorman_lock_alert = get_option( 'snippen_sms_doorman_lock_alert_enabled', 'yes' );
 
 		$payment_reminder_days = get_option( 'snippen_payment_reminder_days', '30, 21' );
 		$booking_reminder_days = (int) get_option( 'snippen_booking_reminder_days', BookingReminderService::DEFAULT_DAYS_BEFORE );
@@ -529,6 +541,14 @@ class SettingsPage {
 				'sms_name'   => null,
 				'sms_val'    => 'no',
 				'label'      => __( 'Varsel om offline Doorman-tjeneste', 'snippen-booking' ),
+			),
+			array(
+				'group'      => __( 'Administrator & Drift', 'snippen-booking' ),
+				'email_name' => 'snippen_email_doorman_lock_alert_enabled',
+				'email_val'  => $email_doorman_lock_alert,
+				'sms_name'   => 'snippen_sms_doorman_lock_alert_enabled',
+				'sms_val'    => $sms_doorman_lock_alert,
+				'label'      => __( 'Varsel om ulåst/åpen dør eller autolåsing utenom booking', 'snippen-booking' ),
 			),
 		);
 
@@ -986,6 +1006,20 @@ class SettingsPage {
 		echo '<label for="snippen_doorman_offline_tolerance_minutes" style="display:block; font-weight:600; margin-bottom:5px;">' . esc_html__( 'Varslingsterskel ved nedetid (minutter)', 'snippen-booking' ) . '</label>';
 		echo '<input type="number" name="snippen_doorman_offline_tolerance_minutes" id="snippen_doorman_offline_tolerance_minutes" value="' . esc_attr( $doorman_offline_tolerance ) . '" class="small-text" min="0">';
 		echo '<p class="description" style="margin-top:4px;">' . esc_html__( 'Hvor mange minutter uten statusrapport fra en Doorman-tjeneste før den regnes som offline og e-postvarsel sendes til booking-administratorer (én gang per nedetidsperiode). Standard er 60 minutter. Sett til 0 for å deaktivere e-postvarsling.', 'snippen-booking' ) . '</p>';
+		echo '</div>';
+
+		echo '<div class="snippen-form-group" style="margin-bottom: 20px;">';
+		echo '<label style="font-weight:700; display:flex; align-items:center; gap:8px;">';
+		echo '<input type="checkbox" name="snippen_doorman_lock_alert_enabled" id="snippen_doorman_lock_alert_enabled" value="yes" ' . checked( $doorman_lock_alert_enabled, 'yes', false ) . ' style="margin:0;">';
+		echo esc_html__( 'Varsle administrator ved ulåst/åpen dør eller autolåsing utenom booking', 'snippen-booking' );
+		echo '</label>';
+		echo '<p class="description" style="margin:4px 0 0 24px;">' . esc_html__( 'Sender varsel til administratorer dersom en dør står ulåst/åpen utenom aktive bookinger og grace-perioder, eller måtte autolåses etter utløpt grace-periode.', 'snippen-booking' ) . '</p>';
+		echo '</div>';
+
+		echo '<div class="snippen-form-group" style="margin-bottom: 20px;">';
+		echo '<label for="snippen_doorman_lock_alert_cooldown_minutes" style="display:block; font-weight:600; margin-bottom:5px;">' . esc_html__( 'Dedupliseringsvindu for låsvarsler (minutter)', 'snippen-booking' ) . '</label>';
+		echo '<input type="number" name="snippen_doorman_lock_alert_cooldown_minutes" id="snippen_doorman_lock_alert_cooldown_minutes" value="' . esc_attr( $doorman_lock_cooldown ) . '" class="small-text" min="0">';
+		echo '<p class="description" style="margin-top:4px;">' . esc_html__( 'Minimum tid mellom gjentatte varsler for samme uløste låshendelse på samme lås. Standard er 360 minutter (6 timer). Nullstilles automatisk når døren låses.', 'snippen-booking' ) . '</p>';
 		echo '</div>';
 
 		echo '</div>'; // #snippen-doorman-api-settings

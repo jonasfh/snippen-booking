@@ -58,7 +58,7 @@ class NotificationTemplateService {
 	public function get_all_templates(): array {
 		$templates = array();
 
-		$event_types = array( 'user_activation', 'booking_confirmation', 'admin_booking', 'password_reset', 'payment_reminder', 'payment_receipt_uploaded', 'booking_confirmed', 'payment_received', 'booking_rejected', 'door_code_updated', 'inbound_sms_received', 'rental_feedback', 'booking_reminder', 'sms_gateway_alert', 'doorman_alert' );
+		$event_types = array( 'user_activation', 'booking_confirmation', 'admin_booking', 'password_reset', 'payment_reminder', 'payment_receipt_uploaded', 'booking_confirmed', 'payment_received', 'booking_rejected', 'door_code_updated', 'inbound_sms_received', 'rental_feedback', 'booking_reminder', 'sms_gateway_alert', 'doorman_alert', 'doorman_lock_alert' );
 		$channels    = array( 'sms', 'email' );
 
 		foreach ( $event_types as $event_type ) {
@@ -255,6 +255,16 @@ class NotificationTemplateService {
 				'email' => array(
 					'subject' => __( 'Advarsel: Doorman-tjeneste ({{service_name}}) er offline', 'snippen-booking' ),
 					'body'    => __( "Hei Admin,\n\nDoorman-tjenesten «{{service_name}}» (ID: {{service_id}}) har ikke rapportert status innenfor konfigurert toleranse.\n\nSist sett: {{last_seen_time}}\nTid siden siste rapport: {{minutes_since_seen}} minutter\nKonfigurert terskel: {{tolerance_minutes}} minutter\n\nVennligst kontroller at snippen-doorman-service kjører og har nettverkstilgang.\n\nStatusside for Doorman:\n{{status_url}}\n\nInnstillinger:\n{{settings_url}}", 'snippen-booking' ),
+				),
+			),
+			'doorman-lock-alert'       => array(
+				'sms'   => array(
+					'subject' => '',
+					'body'    => __( 'Snippen Dørlås-varsel ({{lock_name}}): {{event_summary}}. Lås: {{lock_status}}, Dør: {{door_status}}. Handling: {{action_taken}} ({{occurred_at}}).', 'snippen-booking' ),
+				),
+				'email' => array(
+					'subject' => __( 'Varsel: Dørlås «{{lock_name}}» — {{event_summary}}', 'snippen-booking' ),
+					'body'    => __( "Hei Admin,\n\nDet er registrert en låshendelse utenom aktiv booking og grace-periode for «{{lock_name}}»:\n\nHendelse: {{event_summary}}\nLåsestatus: {{lock_status}}\nDørstatus: {{door_status}}\nUtført handling: {{action_taken}}\nTidspunkt: {{occurred_at}}\nDoorman-node: {{service_name}} ({{service_id}})\n\nStatusside for Doorman:\n{{status_url}}\n\nInnstillinger:\n{{settings_url}}", 'snippen-booking' ),
 				),
 			),
 		);

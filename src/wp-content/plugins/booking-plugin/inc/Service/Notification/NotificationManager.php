@@ -92,6 +92,11 @@ class NotificationManager {
 	const TYPE_DOORMAN_ALERT = 'doorman_alert';
 
 	/**
+	 * Notification type: Doorman lock status / auto-lock alert
+	 */
+	const TYPE_DOORMAN_LOCK_ALERT = 'doorman_lock_alert';
+
+	/**
 	 * Get all registered notification providers.
 	 *
 	 * @return NotificationProviderInterface[]
@@ -1948,6 +1953,144 @@ class NotificationManager {
 		}
 
 		return $email_sent;
+	}
+
+	/**
+	 * Send email and/or SMS alert to booking administrators for Doorman lock/door events
+	 * (e.g. door left unlocked/open outside active booking + grace, or auto-locked).
+	 *
+	 * @param array<string,mixed> $event_data Normalized lock event data.
+	 * @return bool True if at least one email or SMS alert was sent.
+	 */
+	public function send_doorman_lock_alert( array $event_data ): bool {
+		$email_enabled = 'yes' === get_option( 'snippen_email_doorman_lock_alert_enabled', 'yes' );
+		$sms_enabled   = 'yes' === get_option( 'snippen_sms_doorman_lock_alert_enabled', 'yes' );
+
+		if ( ! $email_enabled && ! $sms_enabled ) {
+			return false;
+		}
+
+		$admin_users = get_users(
+			array(
+				'capability' => Capabilities::MANAGE_BOOKINGS,
+			)
+		);
+		if ( empty( $admin_users ) ) {
+			return false;
+		}
+
+		$event_type  = (string) ( $event_data['event_type'] ?? '' );
+		$summary_map = array(
+			'door_open_outside_booking'   => __( 'Dør står fysisk åpen utenom aktiv booking og grace-periode', 'snippen-booking' ),
+			'unlocked_outside_booking'    => __( 'Dør står ulåst utenom aktiv booking og grace-periode', 'snippen-booking' ),
+			'auto_locked_outside_booking' => __( 'Dør sto ulåst etter utløpt grace-periode og ble autolåst', 'snippen-booking' ),
+			'auto_lock_failed'            => __( 'Dør sto ulåst utenom aktiv booking, men autolåsing feilet', 'snippen-booking' ),
+		);
+		$action_map  = array(
+			'auto_locked'               => __( 'Autolåst av Doorman', 'snippen-booking' ),
+			'lock_attempted_not_locked' => __( 'Forsøkt autolåst, men fortsatt ulåst', 'snippen-booking' ),
+			'lock_error'                => __( 'Autolåsing feilet', 'snippen-booking' ),
+			'none'                      => __( 'Ingen (manuell kontroll nødvendig)', 'snippen-booking' ),
+		);
+
+		$raw_action    = (string) ( $event_data['action_taken'] ?? 'none' );
+		$event_summary = $summary_map[ $event_type ] ?? $event_type;
+		$action_label  = $action_map[ $raw_action ] ?? $raw_action;
+
+		$context = array(
+			'service_id'    => (string) ( $event_data['service_id'] ?? 'default' ),
+			'service_name'  => (string) ( $event_data['service_name'] ?? 'Doorman' ),
+			'lock_name'     => (string) ( $event_data['lock_name'] ?? __( 'Hoveddør', 'snippen-booking' ) ),
+			'event_summary' => $event_summary,
+			'lock_status'   => (string) ( $event_data['lock_status'] ?? 'UNKNOWN' ),
+			'door_status'   => (string) ( $event_data['door_status'] ?? 'UNKNOWN' ),
+			'action_taken'  => $action_label,
+			'occurred_at'   => (string) ( $event_data['occurred_at'] ?? wp_date( 'Y-m-d H:i:s' ) ),
+			'status_url'    => admin_url( 'admin.php?page=snippen-booking-door-codes&tab=status' ),
+			'settings_url'  => admin_url( 'admin.php?page=snippen-booking-settings' ),
+		);
+
+		$template_service = new NotificationTemplateService();
+		$any_sent         = false;
+
+		if ( $email_enabled ) {
+			$email_provider = $this->get_provider( 'email' );
+			if ( $email_provider instanceof EmailProviderInterface ) {
+				$rendered_email = $template_service->render_template( self::TYPE_DOORMAN_LOCK_ALERT, 'email', $context );
+				$subject        = ! empty( $rendered_email['subject'] )
+					? $rendered_email['subject']
+					: sprintf(
+						/* translators: 1: Lock name, 2: Event summary */
+						__( 'Varsel: Dørlås «%1$s» — %2$s', 'snippen-booking' ),
+						$context['lock_name'],
+						$event_summary
+					);
+				$message = $rendered_email['body'];
+
+				foreach ( $admin_users as $admin ) {
+					if ( empty( $admin->user_email ) ) {
+						continue;
+					}
+					try {
+						$sent = $email_provider->send_email( $admin->user_email, $subject, $message );
+						MessageLoggerService::log_message(
+							null,
+							null,
+							'email',
+							$admin->user_email,
+							$subject,
+							$message,
+							self::TYPE_DOORMAN_LOCK_ALERT,
+							$sent ? 'sent' : 'failed',
+							$event_data
+						);
+						if ( $sent ) {
+							$any_sent = true;
+						}
+					} catch ( \Throwable $t ) {
+						error_log( 'NotificationManager Exception during Doorman lock alert email send: ' . $t->getMessage() );
+					}
+				}
+			}
+		}
+
+		if ( $sms_enabled ) {
+			$sms_provider = $this->get_provider( 'sms' );
+			if ( $sms_provider instanceof SmsProviderInterface ) {
+				$rendered_sms = $template_service->render_template( self::TYPE_DOORMAN_LOCK_ALERT, 'sms', $context );
+				$sms_message  = $rendered_sms['body'];
+
+				if ( ! empty( $sms_message ) ) {
+					foreach ( $admin_users as $admin ) {
+						$admin_phone = get_user_meta( $admin->ID, 'snippen_phone', true );
+						if ( empty( $admin_phone ) ) {
+							continue;
+						}
+						try {
+							$sent = $sms_provider->send_sms( (string) $admin_phone, $sms_message );
+							MessageLoggerService::log_message(
+								null,
+								null,
+								'sms',
+								(string) $admin_phone,
+								'',
+								$sms_message,
+								self::TYPE_DOORMAN_LOCK_ALERT,
+								$sent ? 'sent' : 'failed',
+								$event_data
+							);
+							if ( $sent ) {
+								$any_sent = true;
+							}
+						} catch ( \Throwable $t ) {
+							error_log( 'NotificationManager Exception during Doorman lock alert SMS send: ' . $t->getMessage() );
+						}
+					}
+				}
+			}
+		}
+
+		return $any_sent;
 	}
 
 	/**

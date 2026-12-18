@@ -138,6 +138,19 @@ class DoorLockApi {
 				),
 			)
 		);
+
+		// POST /wp-json/snippen/v1/door/events
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/' . self::REST_BASE . '/events',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'receive_lock_event' ),
+					'permission_callback' => array( __CLASS__, 'verify_token' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -948,11 +961,53 @@ class DoorLockApi {
 		// 4. Clear any active outage alert state for this Doorman node
 		\SnippenBooking\Service\Door\DoormanHealthService::record_status( $service_id );
 
+		// 5. Evaluate lock/door statuses for unexpected unlocked/open doors outside booking + grace
+		\SnippenBooking\Service\Door\DoorLockGuardService::evaluate_status_locks( $service_id, $locks );
+
 		return rest_ensure_response(
 			array(
 				'success'     => true,
 				'service_id'  => $service_id,
 				'received_at' => $now_iso,
+			)
+		);
+	}
+
+	/**
+	 * Handle POST /wp-json/snippen/v1/door/events
+	 *
+	 * Receives lock/door events (such as auto-lock or unlocked/open door outside booking+grace)
+	 * from snippen-doorman-service and triggers admin alerts when appropriate.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error Response object.
+	 */
+	public static function receive_lock_event( \WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( empty( $params ) || ! is_array( $params ) ) {
+			return new \WP_Error(
+				'rest_invalid_json',
+				__( 'Ugyldig eller manglende JSON i forespørselen.', 'snippen-booking' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( empty( $params['event_type'] ) ) {
+			return new \WP_Error(
+				'missing_event_type',
+				__( 'Feltet event_type er påkrevd.', 'snippen-booking' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$result = \SnippenBooking\Service\Door\DoorLockGuardService::process_lock_event( $params );
+
+		return rest_ensure_response(
+			array(
+				'success'    => true,
+				'status'     => $result['status'],
+				'alert_sent' => $result['alert_sent'],
+				'event_type' => $result['event_type'],
 			)
 		);
 	}

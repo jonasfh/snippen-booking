@@ -257,7 +257,8 @@ class NotificationTemplatesPage {
 					'rental-feedback': 'rental_feedback',
 					'booking-reminder': 'booking_reminder',
 					'sms-gateway-alert': 'sms_gateway_alert',
-					'doorman-alert': 'doorman_alert'
+					'doorman-alert': 'doorman_alert',
+					'doorman-lock-alert': 'doorman_lock_alert'
 				};
 				var normVal = normMap[val] || val;
 
@@ -402,6 +403,7 @@ class NotificationTemplatesPage {
 			'booking-reminder'         => __( 'booking-reminder (Påminnelse før bookingstart)', 'snippen-booking' ),
 			'sms-gateway-alert'        => __( 'sms-gateway-alert (Varsel om problem med SMS-tjenesten)', 'snippen-booking' ),
 			'doorman-alert'            => __( 'doorman-alert (Varsel om offline Doorman-tjeneste)', 'snippen-booking' ),
+			'doorman-lock-alert'       => __( 'doorman-lock-alert (Varsel om ulåst/åpen dør eller autolåsing)', 'snippen-booking' ),
 		);
 		?>
 		<div class="snippen-card" style="margin-top: 20px; background: white; padding: 20px; border: 1px solid #ccc; border-radius: 4px;">
