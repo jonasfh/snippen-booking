@@ -114,6 +114,12 @@ class DemoGatewayTest extends TestCase {
 		delete_option( 'snippen_sms_user_activation_enabled' );
 		delete_option( 'snippen_sms_payment_reminder_enabled' );
 		delete_option( 'snippen_sms_payment_receipt_uploaded_enabled' );
+		delete_option( 'snippen_sms_time_window_enabled' );
+		wp_cache_flush();
+		delete_user_meta( 1, 'snippen_phone' );
+		foreach ( get_users( array( 'role' => 'administrator' ) ) as $demo_admin ) {
+			delete_user_meta( $demo_admin->ID, 'snippen_phone' );
+		}
 		if ( $user ) {
 			if ( ! function_exists( 'wp_delete_user' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/user.php';

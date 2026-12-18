@@ -1809,6 +1809,13 @@ class NotificationManager {
 			)
 		);
 		if ( empty( $admin_users ) ) {
+			$admin_users = get_users(
+				array(
+					'role' => 'administrator',
+				)
+			);
+		}
+		if ( empty( $admin_users ) ) {
 			return false;
 		}
 
@@ -1890,6 +1897,13 @@ class NotificationManager {
 				'capability' => Capabilities::MANAGE_BOOKINGS,
 			)
 		);
+		if ( empty( $admin_users ) ) {
+			$admin_users = get_users(
+				array(
+					'role' => 'administrator',
+				)
+			);
+		}
 		if ( empty( $admin_users ) ) {
 			return false;
 		}
@@ -1976,6 +1990,13 @@ class NotificationManager {
 			)
 		);
 		if ( empty( $admin_users ) ) {
+			$admin_users = get_users(
+				array(
+					'role' => 'administrator',
+				)
+			);
+		}
+		if ( empty( $admin_users ) ) {
 			return false;
 		}
 
@@ -2055,7 +2076,7 @@ class NotificationManager {
 		}
 
 		if ( $sms_enabled ) {
-			$sms_provider = $this->get_provider( 'sms' );
+			$sms_provider = $this->get_active_sms_provider();
 			if ( $sms_provider instanceof SmsProviderInterface ) {
 				$rendered_sms = $template_service->render_template( self::TYPE_DOORMAN_LOCK_ALERT, 'sms', $context );
 				$sms_message  = $rendered_sms['body'];
@@ -2076,7 +2097,7 @@ class NotificationManager {
 								'',
 								$sms_message,
 								self::TYPE_DOORMAN_LOCK_ALERT,
-								$sent ? 'sent' : 'failed',
+								$this->get_sms_initial_status( $sent, $sms_provider->get_id() ),
 								$event_data
 							);
 							if ( $sent ) {

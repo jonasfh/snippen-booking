@@ -100,6 +100,7 @@ class PaymentReceiptNotificationTest extends TestCase {
 		);
 
 		update_option( 'snippen_email_payment_receipt_uploaded_enabled', 'yes' );
+		update_option( 'snippen_sms_payment_receipt_uploaded_enabled', 'no' );
 		update_option( 'snippen_payment_admin_emails', 'admin1@example.com, admin2@example.com' );
 
 		$manager = new NotificationManager();

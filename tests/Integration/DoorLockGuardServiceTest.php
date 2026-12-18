@@ -137,21 +137,19 @@ class DoorLockGuardServiceTest extends TestCase {
 		};
 
 		$manager = $this->getMockBuilder( NotificationManager::class )
-			->onlyMethods( array( 'get_provider' ) )
+			->onlyMethods( array( 'get_provider', 'get_active_sms_provider' ) )
 			->getMock();
 
 		$email_provider = new EmailProvider();
 		$manager->method( 'get_provider' )->willReturnCallback(
-			function ( string $type ) use ( $email_provider, $fake_sms ) {
+			function ( string $type ) use ( $email_provider ) {
 				if ( 'email' === $type ) {
 					return $email_provider;
-				}
-				if ( 'sms' === $type ) {
-					return $fake_sms;
 				}
 				return null;
 			}
 		);
+		$manager->method( 'get_active_sms_provider' )->willReturn( $fake_sms );
 
 		return $manager;
 	}
@@ -232,8 +230,6 @@ class DoorLockGuardServiceTest extends TestCase {
 			array(
 				'booking_id'        => 9101,
 				'booking_object_id' => 91,
-				'created_at'        => current_time( 'mysql' ),
-				'modified_at'       => current_time( 'mysql' ),
 			)
 		);
 
