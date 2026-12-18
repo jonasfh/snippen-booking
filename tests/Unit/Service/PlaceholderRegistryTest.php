@@ -44,7 +44,7 @@ class PlaceholderRegistryTest extends TestCase {
 	public function test_all_standard_placeholders_registered() {
 		$placeholders = $this->registry->get_registered_placeholders();
 
-		$this->assertCount( 38, $placeholders );
+		$this->assertCount( 44, $placeholders );
 
 		$expected_keys = array(
 			'user_name',
@@ -85,6 +85,12 @@ class PlaceholderRegistryTest extends TestCase {
 			'minutes_since_seen',
 			'tolerance_minutes',
 			'status_url',
+			'lock_name',
+			'event_summary',
+			'lock_status',
+			'door_status',
+			'action_taken',
+			'occurred_at',
 		);
 
 		foreach ( $expected_keys as $key ) {

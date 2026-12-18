@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.62.0] - 2026-12-18
+- (#430) [Feat] Låsestatus-overvåking, mottak av autolås-hendelser og admin-varsling (e-post og SMS):
+  - **`DoorLockGuardService.php`**: Ny tjeneste som verifiserer om en lås har aktiv booking (inkl. `snippen_doorman_buffer_minutes_before` og `snippen_doorman_grace_minutes_after`), dedupliserer gjentatte varsler innenfor konfigurert cooldown (standard `360` min) og nullstiller tilstand når døren låses.
+  - **`DoorLockApi.php`**: Nytt REST-endepunkt `POST /wp-json/snippen/v1/door/events` for låshendelser (`auto_locked_outside_booking`, `auto_lock_failed`, `door_open_outside_booking`, `unlocked_outside_booking`, `lock_resolved`), samt automatisk evaluering av `locks[]` i `POST /wp-json/snippen/v1/door/status`.
+  - **`NotificationManager.php`, `NotificationTemplateService.php`, `NotificationTemplateInstall.php`, `PlaceholderRegistry.php` & `NotificationTemplatesPage.php`**: Lagt til varslingstypen `doorman_lock_alert` (`doorman-lock-alert`) med standardmaler for både e-post og SMS (begge aktivert som standard).
+  - **`SettingsPage.php`**: Lagt til innstillinger for låsvarsling og deduplisering under **Doorman API**- og **Varslinger**-fanene.
+  - **Tester**: Lagt til integrasjonstester i `tests/Integration/DoorLockGuardServiceTest.php`.
+
 ## [2.61.1] - 2026-11-26
 - [Security] Oppdatert `brace-expansion` (`5.1.0`) og `minimatch` (`11.0.9`) i `package.json` / `package-lock.json` for å lukke Dependabot-varsler (#19, #20, #23).
 

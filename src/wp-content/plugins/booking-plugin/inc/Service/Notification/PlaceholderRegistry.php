@@ -451,7 +451,7 @@ class PlaceholderRegistry {
 				'name'         => 'settings_url',
 				'label'        => __( 'Settings URL', 'snippen-booking' ),
 				'description'  => __( 'Direct admin URL to Snippen Booking settings.', 'snippen-booking' ),
-				'connected_to' => array( 'sms_gateway_alert', 'doorman_alert' ),
+				'connected_to' => array( 'sms_gateway_alert', 'doorman_alert', 'doorman_lock_alert' ),
 				'resolver'     => function ( array $context ) {
 					return $this->resolve_path( $context, array( 'settings_url', 'gateway.settings_url', 'doorman.settings_url' ) );
 				},
@@ -463,7 +463,7 @@ class PlaceholderRegistry {
 				'name'         => 'service_name',
 				'label'        => __( 'Doorman service name', 'snippen-booking' ),
 				'description'  => __( 'Human-readable name of the offline snippen-doorman-service node.', 'snippen-booking' ),
-				'connected_to' => array( 'doorman_alert' ),
+				'connected_to' => array( 'doorman_alert', 'doorman_lock_alert' ),
 				'resolver'     => function ( array $context ) {
 					return $this->resolve_path( $context, array( 'service_name', 'doorman.service_name' ) );
 				},
@@ -475,7 +475,7 @@ class PlaceholderRegistry {
 				'name'         => 'service_id',
 				'label'        => __( 'Doorman service ID', 'snippen-booking' ),
 				'description'  => __( 'Identifier of the offline snippen-doorman-service node.', 'snippen-booking' ),
-				'connected_to' => array( 'doorman_alert' ),
+				'connected_to' => array( 'doorman_alert', 'doorman_lock_alert' ),
 				'resolver'     => function ( array $context ) {
 					return $this->resolve_path( $context, array( 'service_id', 'doorman.service_id' ) );
 				},
@@ -523,9 +523,81 @@ class PlaceholderRegistry {
 				'name'         => 'status_url',
 				'label'        => __( 'Doorman status URL', 'snippen-booking' ),
 				'description'  => __( 'Direct admin URL to the Doorman status page.', 'snippen-booking' ),
-				'connected_to' => array( 'doorman_alert' ),
+				'connected_to' => array( 'doorman_alert', 'doorman_lock_alert' ),
 				'resolver'     => function ( array $context ) {
 					return $this->resolve_path( $context, array( 'status_url', 'doorman.status_url' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'lock_name',
+				'label'        => __( 'Door Lock Name', 'snippen-booking' ),
+				'description'  => __( 'Name of the door lock involved in the event.', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'lock_name', 'doorman.lock_name' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'event_summary',
+				'label'        => __( 'Lock Event Summary', 'snippen-booking' ),
+				'description'  => __( 'Human-readable summary of the lock event.', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'event_summary', 'doorman.event_summary' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'lock_status',
+				'label'        => __( 'Lock Status', 'snippen-booking' ),
+				'description'  => __( 'Reported lock status (e.g. LOCKED, UNLOCKED).', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'lock_status', 'doorman.lock_status' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'door_status',
+				'label'        => __( 'Door Status', 'snippen-booking' ),
+				'description'  => __( 'Reported door sensor status (e.g. OPEN, CLOSED).', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'door_status', 'doorman.door_status' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'action_taken',
+				'label'        => __( 'Action Taken', 'snippen-booking' ),
+				'description'  => __( 'Action performed by Doorman (e.g. auto_locked, none).', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'action_taken', 'doorman.action_taken' ) );
+				},
+			)
+		);
+
+		$this->register_placeholder(
+			array(
+				'name'         => 'occurred_at',
+				'label'        => __( 'Event Timestamp', 'snippen-booking' ),
+				'description'  => __( 'Local timestamp when the lock event occurred.', 'snippen-booking' ),
+				'connected_to' => array( 'doorman_lock_alert' ),
+				'resolver'     => function ( array $context ) {
+					return $this->resolve_path( $context, array( 'occurred_at', 'doorman.occurred_at' ) );
 				},
 			)
 		);
@@ -641,6 +713,9 @@ class PlaceholderRegistry {
 
 			'doorman_alert'            => 'doorman-alert',
 			'doorman-alert'            => 'doorman-alert',
+
+			'doorman_lock_alert'       => 'doorman-lock-alert',
+			'doorman-lock-alert'       => 'doorman-lock-alert',
 		);
 
 		return $map[ $context ] ?? $context;
