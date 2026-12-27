@@ -35,7 +35,7 @@ class UserBookingsSnapshotTest extends TestCase {
 		$booking_id = $repo->create(
 			array(
 				'user_id'        => $user_id,
-				'booking_date'   => '2026-12-25',
+				'booking_date'   => gmdate( 'Y-m-d', strtotime( '+7 days' ) ),
 				'customer_name'  => 'Test User',
 				'customer_email' => 'testuser@example.com',
 				'status'         => 'confirmed',
