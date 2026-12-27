@@ -2,16 +2,35 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TESTING_DIR="$(cd "$SCRIPT_DIR/../snippen-testing" && pwd)"
+GIT_DIR="$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+MAIN_GIT_DIR="$(git -C "$SCRIPT_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+if [ -n "$MAIN_GIT_DIR" ]; then
+  MAIN_ROOT="$(cd "$MAIN_GIT_DIR/.." && pwd)"
+else
+  MAIN_ROOT="$SCRIPT_DIR"
+fi
+
+IS_WORKTREE=false
+if [ -n "$GIT_DIR" ] && [ -n "$MAIN_GIT_DIR" ] && [ "$GIT_DIR" != "$MAIN_GIT_DIR" ]; then
+  IS_WORKTREE=true
+fi
+
+TESTING_DIR="$(cd "$MAIN_ROOT/../snippen-testing" && pwd)"
 COMPOSE_TOOLS="$TESTING_DIR/compose.tools.yml"
 COMPOSE_STACK=(-f "$TESTING_DIR/docker-compose.yml" -f "$TESTING_DIR/docker-compose.dev.yml")
+export BOOKING_WORKSPACE="$SCRIPT_DIR"
+
+WORKTREE_VOL_FLAGS=()
+if [ "$IS_WORKTREE" = true ]; then
+  WORKTREE_VOL_FLAGS+=(-v "$MAIN_GIT_DIR:$MAIN_GIT_DIR")
+fi
 
 run_tool() {
-  docker compose -f "$COMPOSE_TOOLS" run -T --rm --no-deps booking-tools "$@"
+  docker compose -f "$COMPOSE_TOOLS" run -T --rm --no-deps "${WORKTREE_VOL_FLAGS[@]}" booking-tools "$@"
 }
 
 run_interactive() {
-  docker compose -f "$COMPOSE_TOOLS" run --rm --no-deps booking-tools "$@"
+  docker compose -f "$COMPOSE_TOOLS" run --rm --no-deps "${WORKTREE_VOL_FLAGS[@]}" booking-tools "$@"
 }
 
 exec_container() {
@@ -41,6 +60,59 @@ ensure_npm_cmd() {
   run_tool bash -lc "[ -d node_modules/@playwright/test ] || npm ci --no-audit --no-fund; sudo bash /entrypoint.sh setup >/dev/null 2>&1; sudo bash /entrypoint.sh start >/dev/null 2>&1; $cmd"
 }
 
+wt_cmd() {
+  local subcmd="${1:-}"
+  shift || true
+  case "$subcmd" in
+    new)
+      local branch="${1:-}"
+      local base="${2:-origin/main}"
+      if [ -z "$branch" ]; then
+        echo "Usage: ./dev wt new <branch> [base]" >&2
+        exit 1
+      fi
+      local wt_name="${branch//\//-}"
+      local wt_path="$MAIN_ROOT/.worktrees/$wt_name"
+      if [ -e "$wt_path" ]; then
+        echo "Error: worktree already exists at $wt_path" >&2
+        exit 1
+      fi
+      mkdir -p "$MAIN_ROOT/.worktrees"
+      git -C "$MAIN_ROOT" fetch origin --prune
+      if git -C "$MAIN_ROOT" show-ref --verify --quiet "refs/heads/$branch"; then
+        git -C "$MAIN_ROOT" worktree add "$wt_path" "$branch"
+      else
+        git -C "$MAIN_ROOT" worktree add -b "$branch" "$wt_path" "$base"
+      fi
+      git -C "$wt_path" submodule update --init --recursive
+      echo "Created worktree: $wt_path (branch: $branch)"
+      ;;
+    list)
+      git -C "$MAIN_ROOT" worktree list
+      ;;
+    rm)
+      local name="${1:-}"
+      if [ -z "$name" ]; then
+        echo "Usage: ./dev wt rm <branch-or-name> [--force]" >&2
+        exit 1
+      fi
+      shift
+      local wt_name="${name//\//-}"
+      local wt_path="$MAIN_ROOT/.worktrees/$wt_name"
+      if [ ! -e "$wt_path" ]; then
+        echo "Error: worktree not found at $wt_path" >&2
+        exit 1
+      fi
+      git -C "$MAIN_ROOT" worktree remove "$@" "$wt_path"
+      echo "Removed worktree: $wt_path"
+      ;;
+    *)
+      echo "Usage: ./dev wt <new <branch> [base] | list | rm <name> [--force]>" >&2
+      exit 1
+      ;;
+  esac
+}
+
 usage() {
   cat <<'EOF'
 Usage: ./dev <command> [args...]
@@ -58,6 +130,11 @@ Tooling (runs in ephemeral booking-tools container):
   wp <args>          Run WP-CLI command
   package            Build build/snippen-booking-dev.zip for dev/test upload
   shell              Open interactive bash shell in booking-tools
+
+Worktree management:
+  wt new <branch> [base]  Create isolated worktree in .worktrees/
+  wt list                 List active worktrees
+  wt rm <name> [--force]  Remove worktree
 
 Fullstack integration (delegates to snippen-testing):
   up                 Start full 4-service stack (http://localhost:8081)
@@ -86,6 +163,7 @@ case "$cmd" in
   wp)               run_tool wp "$@" ;;
   package)          exec "$SCRIPT_DIR/scripts/package-dev-plugin.sh" ;;
   shell)            run_interactive bash ;;
+  wt)               wt_cmd "$@" ;;
   container)        exec_container "$@" ;;
   up|down|logs|ps|restart)
     exec "$TESTING_DIR/dev" "$cmd" "$@"
